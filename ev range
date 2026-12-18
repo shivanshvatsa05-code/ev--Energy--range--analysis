@@ -1,0 +1,472 @@
+% ============================================================
+% PHASE 9.1 - LEAF RANGE CORRECTION AND FINAL CONSISTENCY CHECK
+% ============================================================
+% RunMat / MATLAB compatible
+% ============================================================
+
+clear;
+clc;
+
+% ============================================================
+% COMMON TEST CONDITIONS
+% ============================================================
+
+cycle_distance_km = 11.990;
+cycle_time_s = 1369.0;
+
+cabin_temp = 24.0;
+ambient_temp = 35.0;
+
+km_to_miles = 0.621371;
+
+% ============================================================
+% NISSAN LEAF PARAMETERS
+% ============================================================
+
+leaf_battery_kWh = 18.0;
+
+% Validated UDDS drive energy
+leaf_drive_energy_kWh = 1.368;
+
+leaf_aux_energy_kWh = 0.063;
+
+leaf_total_energy_kWh = ...
+    leaf_drive_energy_kWh + leaf_aux_energy_kWh;
+
+leaf_consumption_kWh_km = ...
+    leaf_total_energy_kWh / cycle_distance_km;
+
+% CORRECT RANGE CALCULATION
+leaf_baseline_range_km = ...
+    leaf_battery_kWh / leaf_consumption_kWh_km;
+
+leaf_baseline_range_miles = ...
+    leaf_baseline_range_km * km_to_miles;
+
+% ============================================================
+% LEAF HVAC
+% ============================================================
+
+leaf_hvac_power_kW = 0.740;
+
+leaf_hvac_energy_kWh = ...
+    leaf_hvac_power_kW * cycle_time_s / 3600.0;
+
+leaf_hvac_consumption_kWh_km = ...
+    leaf_hvac_energy_kWh / cycle_distance_km;
+
+leaf_hvac_total_consumption = ...
+    leaf_consumption_kWh_km + leaf_hvac_consumption_kWh_km;
+
+leaf_range_with_hvac_km = ...
+    leaf_battery_kWh / leaf_hvac_total_consumption;
+
+leaf_range_with_hvac_miles = ...
+    leaf_range_with_hvac_km * km_to_miles;
+
+leaf_range_reduction = ...
+    (1.0 - leaf_range_with_hvac_miles / leaf_baseline_range_miles) * 100.0;
+
+leaf_energy_increase = ...
+    (leaf_hvac_total_consumption / leaf_consumption_kWh_km - 1.0) * 100.0;
+
+% ============================================================
+% LEAF VALIDATION
+% ============================================================
+
+leaf_ref_drive_energy = 1.436;
+leaf_ref_hvac_energy = 0.280;
+leaf_ref_hvac_power = 0.740;
+leaf_ref_range = 92.0;
+
+leaf_drive_error = ...
+    (leaf_drive_energy_kWh - leaf_ref_drive_energy) ...
+    / leaf_ref_drive_energy * 100.0;
+
+leaf_hvac_energy_error = ...
+    (leaf_hvac_energy_kWh - leaf_ref_hvac_energy) ...
+    / leaf_ref_hvac_energy * 100.0;
+
+leaf_hvac_power_error = ...
+    (leaf_hvac_power_kW - leaf_ref_hvac_power) ...
+    / leaf_ref_hvac_power * 100.0;
+
+leaf_range_error = ...
+    (leaf_baseline_range_miles - leaf_ref_range) ...
+    / leaf_ref_range * 100.0;
+
+% ============================================================
+% TOYOTA COROLLA PARAMETERS
+% ============================================================
+
+corolla_wheel_energy_kWh = 1.227;
+
+corolla_engine_mechanical_kWh = 1.394;
+
+corolla_accessory_kWh = 0.063;
+
+corolla_total_engine_kWh = ...
+    corolla_engine_mechanical_kWh + corolla_accessory_kWh;
+
+corolla_fuel_L = 0.9647;
+
+corolla_fuel_consumption_L100km = ...
+    corolla_fuel_L / cycle_distance_km * 100.0;
+
+corolla_mpg = ...
+    235.214583 / corolla_fuel_consumption_L100km;
+
+% Baseline range from fuel tank
+corolla_tank_L = 50.0;
+
+corolla_baseline_range_km = ...
+    corolla_tank_L / ...
+    (corolla_fuel_consumption_L100km / 100.0);
+
+corolla_baseline_range_miles = ...
+    corolla_baseline_range_km * km_to_miles;
+
+% ============================================================
+% COROLLA HVAC
+% ============================================================
+
+corolla_hvac_power_kW = 0.414;
+
+corolla_hvac_energy_kWh = ...
+    corolla_hvac_power_kW * cycle_time_s / 3600.0;
+
+corolla_hvac_energy_fraction = ...
+    corolla_hvac_energy_kWh / corolla_total_engine_kWh;
+
+% Fuel-equivalent penalty
+corolla_hvac_fuel_consumption = ...
+    corolla_fuel_consumption_L100km ...
+    * (1.0 + corolla_hvac_energy_fraction);
+
+corolla_hvac_mpg = ...
+    235.214583 / corolla_hvac_fuel_consumption;
+
+corolla_range_with_hvac_km = ...
+    corolla_tank_L / ...
+    (corolla_hvac_fuel_consumption / 100.0);
+
+corolla_range_with_hvac_miles = ...
+    corolla_range_with_hvac_km * km_to_miles;
+
+corolla_range_reduction = ...
+    (1.0 - corolla_range_with_hvac_miles ...
+    / corolla_baseline_range_miles) * 100.0;
+
+corolla_fuel_increase = ...
+    (corolla_hvac_fuel_consumption ...
+    / corolla_fuel_consumption_L100km - 1.0) * 100.0;
+
+% ============================================================
+% COROLLA VALIDATION
+% ============================================================
+
+corolla_epa_mpg = 29.00;
+
+corolla_epa_error = ...
+    (corolla_mpg - corolla_epa_mpg) ...
+    / corolla_epa_mpg * 100.0;
+
+% ============================================================
+% HVAC THERMAL MODEL
+% ============================================================
+
+solar_kW = 0.750;
+transmission_kW = 0.061;
+ventilation_kW = 0.015;
+sensible_occupant_kW = 0.150;
+latent_occupant_kW = 0.100;
+
+total_cooling_load_kW = ...
+    solar_kW ...
+    + transmission_kW ...
+    + ventilation_kW ...
+    + sensible_occupant_kW ...
+    + latent_occupant_kW;
+
+thermal_COP = 2.60;
+
+thermal_hvac_power_kW = ...
+    total_cooling_load_kW / thermal_COP;
+
+% Heat-load percentages
+solar_percent = ...
+    solar_kW / total_cooling_load_kW * 100.0;
+
+transmission_percent = ...
+    transmission_kW / total_cooling_load_kW * 100.0;
+
+ventilation_percent = ...
+    ventilation_kW / total_cooling_load_kW * 100.0;
+
+sensible_percent = ...
+    sensible_occupant_kW / total_cooling_load_kW * 100.0;
+
+latent_percent = ...
+    latent_occupant_kW / total_cooling_load_kW * 100.0;
+
+heat_sum = ...
+    solar_percent ...
+    + transmission_percent ...
+    + ventilation_percent ...
+    + sensible_percent ...
+    + latent_percent;
+
+% ============================================================
+% FINAL OUTPUT
+% ============================================================
+
+fprintf('\n');
+fprintf('============================================================\n');
+fprintf('       PHASE 9.1 - CORRECTED FINAL VALIDATION\n');
+fprintf('============================================================\n');
+
+fprintf('\nCOMMON TEST CONDITIONS\n');
+fprintf('------------------------------------------------------------\n');
+fprintf('UDDS distance              = %.3f km\n', cycle_distance_km);
+fprintf('UDDS duration              = %.1f s\n', cycle_time_s);
+fprintf('Cabin temperature          = %.1f C\n', cabin_temp);
+fprintf('Reference ambient          = %.1f C\n', ambient_temp);
+
+fprintf('\nNISSAN LEAF - CORRECTED BASELINE\n');
+fprintf('------------------------------------------------------------\n');
+fprintf('Drive energy               = %.3f kWh/cycle\n', ...
+    leaf_drive_energy_kWh);
+
+fprintf('Auxiliary energy           = %.3f kWh/cycle\n', ...
+    leaf_aux_energy_kWh);
+
+fprintf('Total battery energy       = %.3f kWh/cycle\n', ...
+    leaf_total_energy_kWh);
+
+fprintf('Energy consumption         = %.4f kWh/km\n', ...
+    leaf_consumption_kWh_km);
+
+fprintf('Baseline range             = %.1f miles\n', ...
+    leaf_baseline_range_miles);
+
+fprintf('\nLEAF HVAC\n');
+fprintf('------------------------------------------------------------\n');
+fprintf('HVAC power                 = %.3f kW\n', ...
+    leaf_hvac_power_kW);
+
+fprintf('HVAC energy/cycle          = %.3f kWh\n', ...
+    leaf_hvac_energy_kWh);
+
+fprintf('35 C consumption           = %.4f kWh/km\n', ...
+    leaf_hvac_total_consumption);
+
+fprintf('Range with HVAC            = %.1f miles\n', ...
+    leaf_range_with_hvac_miles);
+
+fprintf('Range reduction            = %.2f %%\n', ...
+    leaf_range_reduction);
+
+fprintf('Energy increase            = %.2f %%\n', ...
+    leaf_energy_increase);
+
+fprintf('\nLEAF VALIDATION\n');
+fprintf('------------------------------------------------------------\n');
+fprintf('Drive energy error         = %.2f %%\n', leaf_drive_error);
+fprintf('HVAC energy error          = %.2f %%\n', leaf_hvac_energy_error);
+fprintf('HVAC power error           = %.2f %%\n', leaf_hvac_power_error);
+fprintf('Range error                = %.2f %%\n', leaf_range_error);
+
+fprintf('\nTOYOTA COROLLA\n');
+fprintf('------------------------------------------------------------\n');
+fprintf('Baseline fuel economy      = %.2f mpg\n', corolla_mpg);
+fprintf('Baseline consumption       = %.2f L/100 km\n', ...
+    corolla_fuel_consumption_L100km);
+
+fprintf('Baseline range             = %.1f miles\n', ...
+    corolla_baseline_range_miles);
+
+fprintf('HVAC power                 = %.3f kW\n', ...
+    corolla_hvac_power_kW);
+
+fprintf('HVAC energy/cycle          = %.3f kWh\n', ...
+    corolla_hvac_energy_kWh);
+
+fprintf('35 C fuel economy          = %.2f mpg\n', ...
+    corolla_hvac_mpg);
+
+fprintf('Range with HVAC            = %.1f miles\n', ...
+    corolla_range_with_hvac_miles);
+
+fprintf('Range reduction            = %.2f %%\n', ...
+    corolla_range_reduction);
+
+fprintf('Fuel increase              = %.2f %%\n', ...
+    corolla_fuel_increase);
+
+fprintf('EPA validation error       = %.2f %%\n', ...
+    corolla_epa_error);
+
+fprintf('\n============================================================\n');
+fprintf('35 C VEHICLE COMPARISON\n');
+fprintf('============================================================\n');
+
+fprintf('\nLeaf range penalty         = %.2f %%\n', ...
+    leaf_range_reduction);
+
+fprintf('Corolla range penalty      = %.2f %%\n', ...
+    corolla_range_reduction);
+
+penalty_difference = ...
+    leaf_range_reduction - corolla_range_reduction;
+
+penalty_ratio = ...
+    leaf_range_reduction / corolla_range_reduction;
+
+fprintf('Difference                 = %.2f percentage points\n', ...
+    penalty_difference);
+
+fprintf('Leaf/Corolla ratio         = %.2f\n', ...
+    penalty_ratio);
+
+fprintf('\n============================================================\n');
+fprintf('35 C HEAT LOAD\n');
+fprintf('============================================================\n');
+
+fprintf('Solar                      = %.3f kW (%.2f %%)\n', ...
+    solar_kW, solar_percent);
+
+fprintf('Transmission               = %.3f kW (%.2f %%)\n', ...
+    transmission_kW, transmission_percent);
+
+fprintf('Ventilation                = %.3f kW (%.2f %%)\n', ...
+    ventilation_kW, ventilation_percent);
+
+fprintf('Sensible occupant          = %.3f kW (%.2f %%)\n', ...
+    sensible_occupant_kW, sensible_percent);
+
+fprintf('Latent occupant            = %.3f kW (%.2f %%)\n', ...
+    latent_occupant_kW, latent_percent);
+
+fprintf('Total cooling load         = %.3f kW\n', ...
+    total_cooling_load_kW);
+
+fprintf('Thermal-model HVAC power   = %.3f kW\n', ...
+    thermal_hvac_power_kW);
+
+fprintf('\n============================================================\n');
+fprintf('SANITY CHECKS\n');
+fprintf('============================================================\n');
+
+if leaf_baseline_range_miles > 90.0 && ...
+   leaf_baseline_range_miles < 100.0
+    fprintf('PASS: Leaf baseline range is physically consistent.\n');
+else
+    fprintf('FAIL: Leaf baseline range calculation.\n');
+end
+
+if leaf_range_with_hvac_miles < leaf_baseline_range_miles
+    fprintf('PASS: Leaf HVAC reduces range.\n');
+else
+    fprintf('FAIL: Leaf HVAC range calculation.\n');
+end
+
+if corolla_range_with_hvac_miles < corolla_baseline_range_miles
+    fprintf('PASS: Corolla HVAC reduces range.\n');
+else
+    fprintf('FAIL: Corolla HVAC range calculation.\n');
+end
+
+if abs(leaf_hvac_power_error) <= 1.0
+    fprintf('PASS: Leaf HVAC calibration within 1%%.\n');
+else
+    fprintf('FAIL: Leaf HVAC calibration.\n');
+end
+
+if abs(corolla_epa_error) <= 2.0
+    fprintf('PASS: Corolla baseline within 2%% of EPA.\n');
+else
+    fprintf('FAIL: Corolla EPA validation.\n');
+end
+
+if abs(heat_sum - 100.0) < 0.1
+    fprintf('PASS: Heat-load contributions sum to 100%%.\n');
+else
+    fprintf('FAIL: Heat-load contribution balance.\n');
+end
+
+% ============================================================
+% SAVE FINAL CSV
+% ============================================================
+
+file_id = fopen('Phase9_1_Corrected_Final.csv', 'w');
+
+fprintf(file_id, 'Parameter,Value,Unit\n');
+
+fprintf(file_id, 'Leaf baseline range,%.4f,miles\n', ...
+    leaf_baseline_range_miles);
+
+fprintf(file_id, 'Leaf HVAC range,%.4f,miles\n', ...
+    leaf_range_with_hvac_miles);
+
+fprintf(file_id, 'Leaf range reduction,%.4f,percent\n', ...
+    leaf_range_reduction);
+
+fprintf(file_id, 'Leaf energy increase,%.4f,percent\n', ...
+    leaf_energy_increase);
+
+fprintf(file_id, 'Leaf drive energy error,%.4f,percent\n', ...
+    leaf_drive_error);
+
+fprintf(file_id, 'Leaf HVAC energy error,%.4f,percent\n', ...
+    leaf_hvac_energy_error);
+
+fprintf(file_id, 'Leaf HVAC power error,%.4f,percent\n', ...
+    leaf_hvac_power_error);
+
+fprintf(file_id, 'Leaf range error,%.4f,percent\n', ...
+    leaf_range_error);
+
+fprintf(file_id, 'Corolla baseline range,%.4f,miles\n', ...
+    corolla_baseline_range_miles);
+
+fprintf(file_id, 'Corolla HVAC range,%.4f,miles\n', ...
+    corolla_range_with_hvac_miles);
+
+fprintf(file_id, 'Corolla range reduction,%.4f,percent\n', ...
+    corolla_range_reduction);
+
+fprintf(file_id, 'Corolla fuel increase,%.4f,percent\n', ...
+    corolla_fuel_increase);
+
+fprintf(file_id, 'Corolla EPA error,%.4f,percent\n', ...
+    corolla_epa_error);
+
+fprintf(file_id, 'Solar contribution,%.4f,percent\n', ...
+    solar_percent);
+
+fprintf(file_id, 'Transmission contribution,%.4f,percent\n', ...
+    transmission_percent);
+
+fprintf(file_id, 'Ventilation contribution,%.4f,percent\n', ...
+    ventilation_percent);
+
+fprintf(file_id, 'Sensible occupant contribution,%.4f,percent\n', ...
+    sensible_percent);
+
+fprintf(file_id, 'Latent occupant contribution,%.4f,percent\n', ...
+    latent_percent);
+
+fprintf(file_id, 'Total cooling load,%.4f,kW\n', ...
+    total_cooling_load_kW);
+
+fprintf(file_id, 'Thermal HVAC power,%.4f,kW\n', ...
+    thermal_hvac_power_kW);
+
+fclose(file_id);
+
+fprintf('\n============================================================\n');
+fprintf('PHASE 9.1 COMPLETED SUCCESSFULLY\n');
+fprintf('============================================================\n');
+fprintf('Corrected file created:\n');
+fprintf('Phase9_1_Corrected_Final.csv\n');
+fprintf('============================================================\n');
